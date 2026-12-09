@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<script>/* adres çubuğunda .html görünmesin */if(/\.html$/.test(location.pathname)&&history.replaceState)history.replaceState(null,"",location.pathname.replace(/index\.html$/,"").replace(/\.html$/,"")+location.search+location.hash);</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jonas</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; color: #6e6878;
+    font-family: Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; }
+  #wrap { position: relative; width: min(100vw, calc(100vh * 1080 / 960)); aspect-ratio: 1080 / 960; }
+  canvas { display: block; width: 100%; height: 100%;  }
+  #orbit { position: absolute; left: 0; top: 0; width: 1080px; height: 960px; transform-origin: 0 0; pointer-events: none; }
+  .pl { position: absolute; left: 0; top: 0; z-index: 1; width: var(--sz); height: var(--sz); margin: calc(var(--sz) / -2) 0 0 calc(var(--sz) / -2);
+    border-radius: 50%; perspective: 520px; pointer-events: auto; cursor: pointer; visibility: hidden; opacity: 0; scale: 1; transition: scale .25s; -webkit-tap-highlight-color: transparent; }
+  .pl:hover { scale: 1.12; }
+  .card { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .card > i { position: absolute; inset: 0; border-radius: 50%; background: linear-gradient(#7a7f8c, #1c1e25); transform: translateZ(calc(var(--z) * -1.5px)); }
+  .fb, .face { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; backface-visibility: hidden; }
+  .fb { background: linear-gradient(135deg, hsl(var(--hue) 70% 58%), hsl(calc(var(--hue) + 70) 70% 28%)); }
+  .face { box-shadow: inset 0 0 0 2px #ffffff40, inset 0 0 22px #0008; }
+  .sheen { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: linear-gradient(115deg, #fff0 30%, #ffffff66 48%, #fff0 62%); background-size: 260% 100%; background-position: calc(50% + var(--sh, 0) * 1%) 0; }
+  .rays { position: absolute; inset: -70%; border-radius: 50%; will-change: transform, opacity; opacity: calc((.3 + var(--lv, 0) * .7) * var(--vis, 1) * var(--g, 0)); pointer-events: none; 
+    background: repeating-conic-gradient(from 0deg, #fff0 0 5deg, #ffffffc0 7deg, #fff0 11deg 17deg);
+    -webkit-mask: radial-gradient(circle, #000 0 22%, #0000 66%); mask: radial-gradient(circle, #000 0 22%, #0000 66%);
+    scale: calc(.8 + var(--lv, 0) * .4); animation: rs 16s linear infinite; }
+  .rays.r2 { opacity: calc((.2 + var(--lv, 0) * .6) * var(--vis, 1) * var(--g, 0)); background: repeating-conic-gradient(from 9deg, #fff0 0 3deg, #ffffffa0 4.5deg, #fff0 7deg 13deg); animation-duration: 25s; animation-direction: reverse; }
+  .halo { position: absolute; inset: -32%; border-radius: 50%; opacity: calc((.45 + var(--lv, 0) * .55) * var(--vis, 1) * var(--g, 0)); pointer-events: none; background: radial-gradient(circle, #fffc 0, #fff4 38%, #fff0 68%); scale: calc(.85 + var(--lv, 0) * .35); }
+  .pl::after { content: ""; position: absolute; inset: -35%; border-radius: 50%; }
+  @keyframes rs { to { rotate: 360deg; } }
+  #card { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); left: calc(14px + env(safe-area-inset-left, 0px)); right: auto; z-index: 20; display: flex; flex-direction: column; align-items: center; gap: 7px; padding: 12px 15px; border-radius: 20px;
+    background: #140c08b0; border: 1px solid #ffa04630; font-family: system-ui, sans-serif; opacity: .8; transition: opacity .3s; }
+  #card:hover { opacity: 1; }
+  .av { position: relative; display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; overflow: hidden; color: #e8c9a0; font-size: 20px; font-weight: 600;
+    background: radial-gradient(circle at 35% 30%, #7a4a22, #1a0f08); border: 1px solid #ffa04655; box-shadow: 0 0 14px #ff8c3a30; }
+  .av::before { content: "J"; }
+  .av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .nm { font-size: 12px; letter-spacing: .08em; color: #e0c4a0; }
+  .tg { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; color: #f0a560; background: #ffa04618; border: 1px solid #ffa04638; transition: background .25s, color .25s; }
+  .tg:hover { background: #ffa04630; color: #ffd0a0; }
+  .tg svg { width: 15px; height: 15px; fill: currentColor; }
+  #player { position: fixed; left: 0; right: 0; margin: 0 auto; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); z-index: 20; width: min(92vw, 460px); box-sizing: border-box; padding: 16px 18px 18px; border-radius: 26px;
+    background: #14141ad9; border: 1px solid #ffffff1f; color: #f2f2f2; font-family: system-ui, sans-serif;
+    transform: translateY(200%); transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+  #player.open { transform: translateY(0); }
+  /* sabit katmanlar: yörünge animasyonundan bağımsız */
+  html, body { position: fixed; inset: 0; width: 100%; overscroll-behavior: none; }
+  #wrap { overflow: hidden; }
+  #orbit { contain: layout paint; }
+
+  /* ---- Hamburger menü ---- */
+  #menu { position: fixed; top: calc(14px + env(safe-area-inset-top, 0px)); right: calc(14px + env(safe-area-inset-right, 0px)); z-index: 30; font-family: system-ui, sans-serif; }
+  .hamburger { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; cursor: pointer; background: #140c08b0; border: 1px solid #ffa04638;
+    box-shadow: 0 0 14px #ff8c3a22; transition: box-shadow .3s, background .3s, border-color .3s; -webkit-tap-highlight-color: transparent; }
+  .hamburger:hover, .hamburger:has(input:checked) { background: #ffa04620; border-color: #ffa04670; box-shadow: 0 0 20px #ff8c3a55; }
+  .hamburger input { display: none; }
+  .hamburger svg { height: 30px; transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .line { fill: none; stroke: #f0a560; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3;
+    transition: stroke-dasharray 600ms cubic-bezier(0.4, 0, 0.2, 1), stroke-dashoffset 600ms cubic-bezier(0.4, 0, 0.2, 1), stroke .3s; }
+  .hamburger:hover .line { stroke: #ffd0a0; }
+  .line-top-bottom { stroke-dasharray: 12 63; }
+  .hamburger input:checked + svg { transform: rotate(-45deg); }
+  .hamburger input:checked + svg .line-top-bottom { stroke-dasharray: 20 300; stroke-dashoffset: -32.42; }
+  #mpanel { position: absolute; top: 56px; right: 0; width: 230px; max-width: calc(100vw - 28px); box-sizing: border-box; padding: 8px; border-radius: 20px;
+    background: #140c08e6; border: 1px solid #ffa04638; box-shadow: 0 12px 40px #000a, 0 0 28px #ff8c3a26; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transform-origin: top right; transform: scale(.88) translateY(-8px); opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s, visibility 0s .35s; }
+  #menu.open #mpanel { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+  .mi { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 11px 14px; margin: 0; border: 0; border-radius: 13px; background: none; color: #e0c4a0; font: 500 14px system-ui, sans-serif;
+    text-align: left; text-decoration: none; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; transition: background .2s, color .2s; }
+  .mi:hover, .mi:focus-visible { background: #ffa0461f; color: #ffd0a0; }
+  .mi.cur { color: #ffb25e; }
+  .mi svg { width: 12px; height: 12px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s; }
+  .grp.open > .mi svg { transform: rotate(90deg); }
+  #mpanel > * { opacity: 0; transform: translateX(10px); }
+  #menu.open #mpanel > * { opacity: 1; transform: none; transition: opacity .35s ease calc(var(--d) * 70ms + 120ms), transform .45s cubic-bezier(.2, .8, .2, 1) calc(var(--d) * 70ms + 120ms); }
+  .sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
+  .grp.open .sub { grid-template-rows: 1fr; }
+  .sub > div { overflow: hidden; min-height: 0; margin-left: 20px; border-left: 1px solid #ffa04640; padding-left: 4px; }
+  .sub .mi { font-size: 13px; padding: 9px 12px; }
+  #pt { padding: 0 34px; display: block; text-align: center; font-size: 15px; font-weight: 600; margin-bottom: 10px; }
+  .seek { display: flex; align-items: center; gap: 10px; font-size: 12px; color: #bbb; margin-bottom: 14px; }
+  .seek input { flex: 1; -webkit-appearance: none; appearance: none; height: 4px; border-radius: 2px; background: #ffffff30; outline: none; }
+  .seek input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff; }
+  .seek input::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
+  #player { touch-action: none; }
+  #px { position: absolute; top: 10px; right: 10px; padding: 8px 9px !important; border-radius: 14px; }
+  #px svg { width: 13px; height: 13px; }
+  #btns { display: flex; justify-content: center; align-items: center; gap: 10px; }
+  #btns .specular-button--sm { padding: 11px 14px; } #btns .specular-button--md { padding: 14px 22px; }
+  .specular-button { --sb-radius: 18px; --sb-tint: #fff; --sb-tint-opacity: .04; --sb-text-color: #f5f5f5; position: relative; isolation: isolate; display: inline-flex; align-items: center; justify-content: center;
+    margin: 0; border: 0; border-radius: var(--sb-radius); font: inherit; color: var(--sb-text-color); background: color-mix(in srgb, var(--sb-tint) calc(var(--sb-tint-opacity) * 100%), transparent);
+    box-shadow: 0 10px 24px -14px #0073; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; transition: transform .25s cubic-bezier(.2, .8, .2, 1); }
+  .specular-button:active { transform: scale(.97); }
+  .specular-button--sm { padding: 10px 20px; } .specular-button--md { padding: 14px 28px; }
+  .specular-button__light { position: absolute; inset: -24px; z-index: 1; width: calc(100% + 48px); height: calc(100% + 48px); pointer-events: none; }
+  .specular-button__label { position: relative; z-index: 2; display: inline-flex; }
+</style>
+
+</head>
+<body>
+<div id="wrap"><canvas id="screen" width="1080" height="960" aria-label="Black hole ASCII animation"></canvas><div id="orbit"></div></div>
+<div id="card"><div class="av"><img src="pp.jpg" alt="Jonas" onerror="this.remove()"></div><span class="nm">Jonas</span><a class="tg" href="https://t.me/matrixhatasi" target="_blank" rel="noopener" aria-label="Telegram"><svg viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg></a></div>
+<div id="menu"><label class="hamburger" aria-label="Menü"><input type="checkbox" id="mchk"><svg viewBox="0 0 32 32"><path class="line line-top-bottom" d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22"></path><path class="line" d="M7 16 27 16"></path></svg></label>
+<div id="mpanel"><a class="mi cur" href="/" style="--d:0">Ana Sayfa</a>
+<div class="grp" style="--d:1"><button type="button" class="mi" id="gbtn">Oyun<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><div class="sub"><div><a class="mi" href="blackhole">Black Hole</a></div></div></div></div></div>
+<div id="player"><span id="pt"></span><div class="seek"><span id="tc">0:00</span><input id="sk" type="range" min="0" max="1000" value="0"><span id="td">0:00</span></div><div id="btns"></div></div>
+<script>
+(function () {
+  const m = document.getElementById("menu"), chk = document.getElementById("mchk"), g = m.querySelector(".grp");
+  chk.addEventListener("change", () => m.classList.toggle("open", chk.checked));
+  document.getElementById("gbtn").addEventListener("click", () => g.classList.toggle("open"));
+  const close = () => { chk.checked = false; m.classList.remove("open"); };
+  document.addEventListener("pointerdown", e => { if (!m.contains(e.target)) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+})();
+</script>
+<script>document.write('<script src="songs.js?v=' + Date.now() + '"><\/script>');</script>
+<script>
+const SONG_LIST = window.SONGS || [
+  { name: "Goth", audio: "AGoth.mp3", cover: "goth.jpg" },
+  { name: "Miles", audio: "miles.mp3", cover: "sarki1.jpg" }
+];
+</script>
+<script>
+const TAU = Math.PI * 2;
+const LOOP = 20.0;
+const POOLS = ["1il!;:", "rtfjcvxz=+", "aeoun0{}[]<>", "08B$#&%Q"];
+const CHARS = " .,:~+*^01|/\\-_#()x" + POOLS.join("");
+const AT = {}; for (let i = 0; i < CHARS.length; i++) AT[CHARS[i]] = i;
+const SP = AT[" "], C_DASH = AT["-"], C_SL = AT["/"], C_BAR = AT["|"], C_BS = AT["\\"], C_PLUS = AT["+"], C_AST = AT["*"], C_DOT = AT["."], C_COL = AT[":"], C_COM = AT[","];
+const FILL = POOLS.map(p => Array.from({ length: 12 }, (_, k) => AT[p[k % p.length]]));
+
+const TAG_COLOR = [[190, 38, 12], [242, 78, 20], [255, 124, 34], [255, 172, 78], [255, 222, 168], [220, 228, 255], [130, 72, 48]];
+const DEEP = 0, RED = 1, ORANGE = 2, AMBER = 3, HOT = 4, STAR = 5, DUST = 6;
+const R0 = 0.11, TILT = 17 * Math.PI / 180, INC = 0.12;
+const R_IN = 1.55 * R0, R_OUT = 5.4 * R0, FLASH = 7.8;
+const COS_T = Math.cos(TILT), SIN_T = Math.sin(TILT);
+
+const CW = 7, CH = 11, FONT_PX = 12, W = 1080, H = 960;
+const COLS = Math.floor(W / CW), ROWS = Math.floor(H / CH);
+const ASPECT = (COLS * CW) / (ROWS * CH);
+const N = COLS * ROWS;
+
+const clip01 = x => x < 0 ? 0 : x > 1 ? 1 : x;
+const smooth = x => { x = clip01(x); return x * x * (3 - 2 * x); };
+const pmod = (a, m) => ((a % m) + m) % m;
+const sq = x => x * x;
+
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const GX = new Float64Array(N), GY = new Float64Array(N), RND = new Float64Array(N), HSH = new Int32Array(N);
+{ const rng = mulberry32(7);
+  for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) { const k = j * COLS + i;
+    GX[k] = ((i + 0.5) / COLS - 0.5) * ASPECT; GY[k] = (j + 0.5) / ROWS - 0.5; }
+  for (let k = 0; k < N; k++) RND[k] = rng();
+  for (let k = 0; k < N; k++) HSH[k] = Math.floor(rng() * 12); }
+
+function spin(t) { const s = Math.max(t - FLASH, 0); return 0.06 * t + 0.28 * (s - 0.8 * (1 - Math.exp(-s / 0.8))); }
+function ripple(a, b, t) {
+  return Math.sin(a + 0.9 * Math.sin(b + 1.3 * t)) * 0.5 + Math.sin(2.3 * a - b + 0.7 * t) * 0.3 + Math.sin(4.1 * a + 1.7 * b - 1.1 * t) * 0.2;
+}
+const PULSES = [[1.8, 0.0, 0.95], [2.4, 2.1, 0.8], [3.2, 4.2, 0.65]].map(([r, s, v]) => [Math.log(r), s, v]);
+let G_PHASE = 0, G_LR = 0;
+function gas(phi, rho, t, w, pk) {
+  rho = Math.max(rho, 1e-9);
+  const phase = phi - Math.pow(rho / R_IN, -1.5) * w;
+  const lr = Math.log(rho / R0);
+  const a = 46 * lr + 0.9 * Math.sin(phase + 3 * lr);
+  let streak = 0.55 + 0.3 * Math.sin(a) + 0.15 * Math.sin(2.3 * a + 2 * phase) + 0.12 * Math.sin(3 * phase - 7 * lr + 0.3 * t);
+  if (pk > 0) {
+    let pulses = 0;
+    for (const [lrr, start, speed] of PULSES) {
+      const g = (lr - lrr) / 0.07; if (g * g > 40) continue;
+      const d = pmod(phi - start - speed * t + Math.PI, TAU) - Math.PI;
+      const comet = d > 0 ? Math.exp(-sq(d / 0.18)) : Math.exp(d / 0.9);
+      pulses += comet * Math.exp(-g * g);
+    }
+    streak += 0.9 * pk * pulses;
+  }
+  G_PHASE = phase; G_LR = lr;
+  return streak;
+}
+function tangentLetter(dx, dy) {
+  const s = pmod(Math.atan2(-dy, dx) * 180 / Math.PI, 180);
+  if (s < 22.5 || s >= 157.5) return C_DASH;
+  if (s < 67.5) return C_SL;
+  if (s < 112.5) return C_BAR;
+  return C_BS;
+}
+
+const CHAR = new Uint8Array(N), LUM = new Float32Array(N), TAG = new Uint8Array(N), ON = new Uint8Array(N);
+
+function frame(t) {
+  const cam = smooth(smooth((t - FLASH + 0.3) / 2.6));
+  const zoom = 1 + 0.28 * cam, inc = INC + 0.09 * cam;
+  const w = spin(t), flash = Math.exp(-sq((t - FLASH) / 0.22));
+  const pk = smooth((t - FLASH) / 1.0);
+  const ringK = smooth((t - 0.3) / 2.2);
+  const diskOn = smooth((t - 5.0) / 2.8);
+  const auraK = smooth((t - 2.2) / 1.8) * (1 - 0.65 * diskOn);
+  const span = R0 + diskOn * (R_OUT * 1.1 - R0);
+  const diskK = smooth((t - 5.0) / 0.8) * (0.55 + 0.45 * smooth((t - FLASH + 0.3) / 0.4));
+  const haloK = smooth((t - 5.0) / 2.2);
+  const ringBoost = 0.9 + 0.3 * smooth((t - 5) / 2);
+  const front = R0 + (t - FLASH) * 0.55, shockK = t > FLASH ? Math.exp(-(t - FLASH) / 0.5) * 0.9 : 0;
+  const starTw = 0.8 * t, dustL = 0.3 * smooth((t - 4.0) / 3.0);
+  let maxHeat = 0, count = 0;
+
+  for (let k = 0; k < N; k++) {
+    const X = GX[k] / zoom, Y = (GY[k] + 0.02 * cam) / zoom;
+    const r = Math.sqrt(X * X + Y * Y), ang = Math.atan2(Y, X);
+
+    const around = pmod(ang + Math.PI / 2, TAU) / TAU;
+    const ring = Math.exp(-sq((r - 1.02 * R0) / (0.045 * R0))) * smooth((ringK * 1.08 - around) / 0.08);
+
+    let aura = 0;
+    if (auraK > 0 && r < 6 * R0) {
+      let puff = 0;
+      if (diskOn < 1) puff = (0.5 + 0.5 * ripple(2 * ang, 5 * r - 0.45 * t, 0.35 * t)) * (1 - diskOn);
+      if (diskOn > 0) puff += gas(ang - TILT, R_IN + Math.max(r - R0, 0) * 2.6, t, w, pk) * diskOn;
+      const reach = 0.32 * R0 * (0.7 + 0.6 * puff);
+      aura = auraK * Math.exp(-Math.pow(Math.max(r - R0, 0) / reach, 1.6)) * (0.6 + 0.4 * puff);
+    }
+
+    const u = X * COS_T + Y * SIN_T, v = -X * SIN_T + Y * COS_T;
+    const rho = Math.max(Math.sqrt(u * u + (v / inc) * (v / inc)), 1e-6);
+    const phi = Math.atan2(v / inc, u);
+    const edge = smooth((rho - R_IN) / (0.25 * R0)) * smooth((R_OUT - rho) / (2.2 * R0));
+    const dk = edge * diskK * smooth((span - Math.abs(u)) / (0.6 * R0));
+    let disk = 0;
+    if (dk > 0) disk = 1.5 * dk * gas(phi, rho, t, w, pk) * (R_IN / rho) * (1 - 0.25 * u / rho);
+
+    let halo = 0;
+    if (haloK > 0) {
+      const a2 = ang - TILT, top = 0.5 - 0.5 * Math.sin(a2), side = Math.pow(Math.abs(Math.cos(a2)), 10);
+      const out = Math.max(r - 1.1 * R0, 0);
+      const band = Math.exp(-sq(out / (0.2 * R0 + 0.24 * R0 * top + 0.45 * R0 * side))) * Math.exp(-sq(Math.min(r - 1.1 * R0, 0) / (0.2 * R0)));
+      if (band > 1e-5) {
+        const rr = (1 - side) * (R_IN + Math.max(r - R0, 0) * 2.6) + side * Math.max(r, R_IN);
+        halo = 1.2 * band * gas(a2, rr, t, w, pk) * (0.5 + 0.8 * top) * (1 - 0.25 * Math.cos(a2)) * haloK;
+      }
+    }
+    const shock = shockK > 0 ? Math.exp(-sq((r - front) / 0.02)) * shockK : 0;
+
+    let soft = 1 - (1 - clip01(aura * 0.55)) * (1 - clip01(halo)) * (1 - clip01(disk));
+    soft = Math.max(soft, disk, halo);
+    let heat = Math.max(ring * ringBoost, soft, shock) * (1 + 1.4 * flash);
+
+    const inside = r < R0 * 0.97;
+    if (inside) heat = v > 0 ? (disk > 0.2 ? disk : 0) : 0;
+    if (heat > maxHeat) maxHeat = heat;
+
+    const on = heat > 0.07;
+    let ch = SP, tag = HOT, lum = 0;
+    if (on) {
+      const level = Math.min(3, Math.max(0, Math.trunc(heat * 3.6)));
+      const phase = phi - Math.pow(rho / R_IN, -1.5) * w, lr = Math.log(rho / R0);
+      ch = FILL[level][pmod(HSH[k] + Math.trunc(phase * 2 + lr * 6), 12)];
+      if (ring > aura * 0.8 && ring > disk && ring > halo && ring > 0.25) ch = tangentLetter(-Math.sin(ang), Math.cos(ang));
+      tag = heat < 0.1 ? DEEP : heat < 0.2 ? RED : heat < 0.45 ? ORANGE : heat < 0.75 ? AMBER : HOT;
+      lum = Math.min(Math.max(0.42 + 0.85 * heat, 0), 1.3) * (0.35 + 0.65 * smooth((heat - 0.07) / 0.15));
+    } else if (!inside) {
+      const rnd = RND[k];
+      if (rnd < 0.0025) {
+        ch = rnd < 0.0005 ? C_PLUS : rnd < 0.0012 ? C_AST : C_DOT;
+        tag = STAR; lum = 0.75 + 0.2 * Math.sin(starTw + rnd * 9000);
+      } else if (t > 4.0) {
+        const lane = Math.exp(-sq(((-X * SIN_T + Y * COS_T) - 0.02) / 0.09));
+        if (rnd > 1 - 0.035 * lane) { ch = rnd > 1 - 0.01 * lane ? C_COL : C_COM; tag = DUST; lum = dustL; }
+      }
+    }
+    CHAR[k] = ch; TAG[k] = tag; LUM[k] = lum; ON[k] = on ? 1 : 0;
+    if (ch !== SP) count++;
+  }
+  return { spin: w, heat: maxHeat, count };
+}
+const PAD = 24;
+const VERTEX = `#version 300 es
+in vec2 aPosition;
+void main() {
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}`;
+const FRAGMENT = `#version 300 es
+precision highp float;
+uniform vec2 uCenter;
+uniform vec2 uHalf;
+uniform float uRadius;
+uniform float uPx;
+uniform float uSpot;
+uniform vec2 uEntry;
+uniform vec3 uLineColor;
+uniform vec3 uBaseColor;
+uniform float uIntensity;
+uniform vec2 uWindow;
+uniform float uThickness;
+uniform float uGlow;
+out vec4 outColor;
+
+float roundedBox(vec2 p, vec2 b, float r) {
+  vec2 q = abs(p) - b + r;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
+}
+
+float loopPosition(vec2 p, vec2 b, float r) {
+  vec2 inner = b - r;
+  float arc = 1.5707963 * r;
+  float quarter = inner.x + inner.y + arc;
+  vec2 a = abs(p);
+  vec2 q = a - inner;
+  float s = q.x > 0.0 && q.y > 0.0
+    ? inner.y + atan(q.y, q.x) * r
+    : (q.x > q.y ? min(a.y, inner.y) : inner.y + arc + inner.x - min(a.x, inner.x));
+  if (p.x < 0.0) s = p.y >= 0.0 ? 2.0 * quarter - s : 2.0 * quarter + s;
+  else if (p.y < 0.0) s = 4.0 * quarter - s;
+  return s / max(4.0 * quarter, 0.0001);
+}
+
+float lobe(float position, float center) {
+  float gap = abs(fract(position - center + 0.5) - 0.5);
+  return 1.0 - smoothstep(uWindow.x, uWindow.x + uWindow.y, gap);
+}
+
+void main() {
+  vec2 p = gl_FragCoord.xy - uCenter;
+  float d = roundedBox(p, uHalf, uRadius);
+  float position = loopPosition(p, uHalf, uRadius);
+  float key = lobe(position, uSpot);
+  float back = lobe(position, uSpot + 0.5);
+  float streak = key + back * 0.45;
+  float width = max(uThickness * uPx * mix(1.0, max(key, back), 0.6), 0.35);
+  float band = smoothstep(-width - 0.6, -width + 0.6, d) * (1.0 - smoothstep(-0.6, 0.6, d));
+  float hair = smoothstep(-uPx - 0.6, -uPx + 0.6, d) * (1.0 - smoothstep(-0.6, 0.6, d));
+  float inside = 1.0 - smoothstep(-0.6, 0.6, d);
+  vec2 pool = (p - uEntry) / (uHalf.y * vec2(1.6, 1.1));
+  float glow = streak * 0.2 * exp(-abs(d + width * 0.5) / (5.0 * uPx)) + inside * 0.08 * exp(-dot(pool, pool));
+  float light = clamp((band * streak + glow * uGlow) * uIntensity, 0.0, 1.0);
+  vec4 base = vec4(uBaseColor, 1.0) * hair * 0.6;
+  outColor = vec4(uLineColor, 1.0) * light + base * (1.0 - light);
+}`;
+const UNIFORMS = ['uCenter', 'uHalf', 'uRadius', 'uPx', 'uSpot', 'uEntry', 'uLineColor', 'uBaseColor', 'uIntensity', 'uWindow', 'uThickness', 'uGlow'];
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const wrap1 = v => v - Math.floor(v);
+const hexRgb = h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255);
+const loopPos = (x, y, hx, hy, r) => {
+  const ix = hx - r, iy = hy - r, arc = (Math.PI / 2) * r, quarter = ix + iy + arc;
+  const ax = Math.abs(x), ay = Math.abs(y), qx = ax - ix, qy = ay - iy;
+  let s;
+  if (qx > 0 && qy > 0) s = iy + Math.atan2(qy, qx) * r;
+  else if (qx > qy) s = Math.min(ay, iy);
+  else s = iy + arc + ix - Math.min(ax, ix);
+  if (x < 0) s = y >= 0 ? 2 * quarter - s : 2 * quarter + s;
+  else if (y < 0) s = 4 * quarter - s;
+  return wrap1(s / Math.max(4 * quarter, 0.0001));
+};
+const rimPoint = (position, hx, hy, r) => {
+  const ix = hx - r, iy = hy - r, arc = (Math.PI / 2) * r, quarter = ix + iy + arc;
+  let s = wrap1(position) * 4 * quarter, sx = 1, sy = 1;
+  if (s > 3 * quarter) { s = 4 * quarter - s; sy = -1; }
+  else if (s > 2 * quarter) { s -= 2 * quarter; sx = -1; sy = -1; }
+  else if (s > quarter) { s = 2 * quarter - s; sx = -1; }
+  let x = ix - (s - iy - arc), y = hy;
+  if (s <= iy) { x = hx; y = s; }
+  else if (s <= iy + arc) { const a = (s - iy) / Math.max(r, 0.0001); x = ix + Math.cos(a) * r; y = iy + Math.sin(a) * r; }
+  return [x * sx, y * sy];
+};
+const compileShader = (gl, type, src) => {
+  const sh = gl.createShader(type); if (!sh) return null;
+  gl.shaderSource(sh, src); gl.compileShader(sh);
+  if (gl.getShaderParameter(sh, gl.COMPILE_STATUS)) return sh;
+  gl.deleteShader(sh); return null;
+};
+const linkProgram = gl => {
+  const v = compileShader(gl, gl.VERTEX_SHADER, VERTEX), f = compileShader(gl, gl.FRAGMENT_SHADER, FRAGMENT), p = gl.createProgram();
+  if (!v || !f || !p) return null;
+  gl.attachShader(p, v); gl.attachShader(p, f); gl.bindAttribLocation(p, 0, 'aPosition'); gl.linkProgram(p);
+  gl.deleteShader(v); gl.deleteShader(f);
+  if (gl.getProgramParameter(p, gl.LINK_STATUS)) return p;
+  gl.deleteProgram(p); return null;
+};
+
+function specBtn(html, onClick, size) {
+  const s = { radius: 18, lineColor: '#ffffff', baseColor: '#525252', intensity: 1, idleIntensity: 0.35, shineSize: 10, shineFade: 34, thickness: 1.2, glow: 1, proximity: 250 };
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'specular-button specular-button--' + size;
+  button.innerHTML = '<canvas class="specular-button__light" aria-hidden="true"></canvas><span class="specular-button__label">' + html + '</span>';
+  button.addEventListener('click', onClick);
+  const canvas = button.firstChild;
+  const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+  const program = gl && linkProgram(gl);
+  if (!program) return button;
+  const U = {}; for (const n of UNIFORMS) U[n] = gl.getUniformLocation(program, n);
+  const buffer = gl.createBuffer(), vao = gl.createVertexArray();
+  gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+  const view = { width: 1, height: 1, ratio: 1 }, pointer = { x: 0, y: 0, known: false }, state = { spot: 0, level: 0, press: 0, ready: false };
+  let raf = 0, last = 0, visible = true;
+  const cornerRadius = () => Math.min(s.radius, view.width / 2, view.height / 2);
+  const restSpot = () => { const r = cornerRadius(), inset = r * (1 - Math.SQRT1_2); return loopPos(inset - view.width / 2, view.height / 2 - inset, view.width / 2, view.height / 2, r); };
+  const aim = () => {
+    if (!pointer.known) return null;
+    const rect = button.getBoundingClientRect(), scale = rect.width / view.width || 1, hx = view.width / 2, hy = view.height / 2;
+    const x = (pointer.x - rect.left - rect.width / 2) / scale, y = (rect.top + rect.height / 2 - pointer.y) / scale;
+    const distance = Math.hypot(Math.max(Math.abs(x) - hx, 0), Math.max(Math.abs(y) - hy, 0));
+    const t = clamp(1 - distance / s.proximity, 0, 1), near = t * t * (3 - 2 * t);
+    const nearest = loopPos(x, y, hx, hy, cornerRadius());
+    if (distance > 0) return { spot: nearest, near };
+    const depth = clamp(Math.min(hx - Math.abs(x), hy - Math.abs(y)) / (hy * 0.8), 0, 1);
+    const sway = restSpot() - (x / hx) * 0.06 - (y / hy) * 0.02, offset = sway - nearest - Math.round(sway - nearest);
+    return { spot: wrap1(nearest + offset * depth * depth * (3 - 2 * depth)), near };
+  };
+  const drawBtn = () => {
+    const { width, height } = view, sx = canvas.width / (width + PAD * 2), sy = canvas.height / (height + PAD * 2);
+    gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.useProgram(program);
+    gl.uniform2f(U.uCenter, (PAD + width / 2) * sx, (PAD + height / 2) * sy);
+    gl.uniform2f(U.uHalf, (width / 2) * sx, (height / 2) * sy);
+    const r = cornerRadius();
+    gl.uniform1f(U.uRadius, r * sx); gl.uniform1f(U.uPx, view.ratio);
+    const [rx, ry] = rimPoint(state.spot, width / 2, height / 2, r);
+    const pull = 1 - Math.min(0.35 * (height / 2), Math.hypot(rx, ry)) / Math.max(Math.hypot(rx, ry), 0.0001);
+    gl.uniform1f(U.uSpot, state.spot); gl.uniform2f(U.uEntry, rx * pull * sx, ry * pull * sy);
+    gl.uniform3fv(U.uLineColor, hexRgb(s.lineColor)); gl.uniform3fv(U.uBaseColor, hexRgb(s.baseColor));
+    gl.uniform1f(U.uIntensity, s.intensity * (state.level + state.press * 0.8));
+    gl.uniform2f(U.uWindow, s.shineSize / 360 + state.press * 0.06, s.shineFade / 360 + 0.0001);
+    gl.uniform1f(U.uThickness, s.thickness); gl.uniform1f(U.uGlow, s.glow);
+    gl.bindVertexArray(vao); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+  };
+  const frameBtn = now => {
+    raf = 0; if (!visible) return;
+    const dt = last ? Math.min(0.05, (now - last) / 1000) : 1 / 60; last = now;
+    const target = aim();
+    if (!state.ready) { state.spot = restSpot(); state.level = s.idleIntensity; state.ready = true; }
+    let diff = (target && target.near > 0 ? target.spot : restSpot()) - state.spot; diff -= Math.round(diff);
+    state.spot = wrap1(state.spot + diff * (1 - Math.exp(-dt * 8)));
+    const level = s.idleIntensity + (1 - s.idleIntensity) * (target ? target.near : 0);
+    state.level += (level - state.level) * (1 - Math.exp(-dt * 7)); state.press *= Math.exp(-dt * 5);
+    drawBtn();
+    if (Math.abs(diff) > 0.0002 || Math.abs(level - state.level) > 0.001 || state.press > 0.002) raf = requestAnimationFrame(frameBtn); else last = 0;
+  };
+  const wake = () => { if (!raf && visible) raf = requestAnimationFrame(frameBtn); };
+  const measure = entry => {
+    const box = entry && entry.borderBoxSize && entry.borderBoxSize[0];
+    view.width = Math.max(1, box ? box.inlineSize : button.offsetWidth); view.height = Math.max(1, box ? box.blockSize : button.offsetHeight);
+    view.ratio = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.max(1, Math.round((view.width + PAD * 2) * view.ratio)); canvas.height = Math.max(1, Math.round((view.height + PAD * 2) * view.ratio));
+    if (state.ready) drawBtn(); wake();
+  };
+  new ResizeObserver(e => measure(e[e.length - 1])).observe(button);
+  new IntersectionObserver(e => { visible = e.some(x => x.isIntersecting); if (visible) { last = 0; wake(); } }).observe(button);
+  window.addEventListener('pointermove', e => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.known = true; wake(); }, { passive: true });
+  const off = e => { if (e.pointerType === 'mouse') return; pointer.known = false; wake(); };
+  window.addEventListener('pointerup', off, { passive: true }); window.addEventListener('pointercancel', off, { passive: true });
+  document.documentElement.addEventListener('pointerleave', () => { pointer.known = false; wake(); });
+  button.addEventListener('pointerdown', e => { pointer.x = e.clientX; pointer.y = e.clientY; pointer.known = true; state.press = 1; wake(); });
+  return button;
+}
+
+
+globalThis.__bh = { frame, CHAR, ON, N, COLS, ROWS };
+
+if (typeof document !== "undefined") {
+  const MONO = 'Menlo, Consolas, "DejaVu Sans Mono", "Courier New", monospace';
+  const ATLAS = [];
+  { const c = document.createElement("canvas"); c.width = CW; c.height = CH;
+    const g = c.getContext("2d", { willReadFrequently: true });
+    g.font = FONT_PX + "px " + MONO; g.textBaseline = "middle"; g.textAlign = "center";
+    for (const chr of CHARS) {
+      g.fillStyle = "#000"; g.fillRect(0, 0, CW, CH); g.fillStyle = "#fff"; g.fillText(chr, CW / 2, CH / 2 + 0.5);
+      const d = g.getImageData(0, 0, CW, CH).data, m = new Uint8Array(CW * CH);
+      for (let i = 0; i < CW * CH; i++) m[i] = d[i * 4];
+      ATLAS.push(m);
+    } }
+
+  const screen = document.getElementById("screen"), sctx = screen.getContext("2d");
+  const art = document.createElement("canvas"); art.width = W; art.height = H;
+  const actx = art.getContext("2d");
+  const img = actx.createImageData(W, H), px = img.data;
+  const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  const s4 = mk(W / 4, H / 4), s8 = mk(W / 8, H / 8);
+  const c4 = s4.getContext("2d"), c8 = s8.getContext("2d");
+  const hasFilter = "filter" in c4;
+  const FADE = Math.round(0.4 * 255);
+
+  function resetTrail() { for (let i = 0; i < px.length; i += 4) { px[i] = px[i + 1] = px[i + 2] = 0; px[i + 3] = 255; } }
+  resetTrail();
+
+  const px32 = new Uint32Array(img.data.buffer);
+  function draw(t) {
+    const info = frame(t);
+    for (let i = 0; i < px32.length; i++) { const p = px32[i]; px32[i] = ((((p & 0xFF00FF) * 102) >>> 8) & 0xFF00FF) | ((((p & 0x00FF00) * 102) >>> 8) & 0x00FF00) | 0xFF000000; }
+    const blank = SP;
+    for (let j = 0; j < ROWS; j++) for (let i = 0; i < COLS; i++) {
+      const k = j * COLS + i; if (CHAR[k] === blank) continue;
+      const c = TAG_COLOR[TAG[k]], l = LUM[k];
+      const cr = Math.min(255, c[0] * l), cg = Math.min(255, c[1] * l), cb = Math.min(255, c[2] * l);
+      const m = ATLAS[CHAR[k]];
+      for (let y = 0; y < CH; y++) {
+        let p = ((j * CH + y) * W + i * CW) * 4, q = y * CW;
+        for (let x = 0; x < CW; x++, p += 4, q++) {
+          const a = m[q]; if (!a) continue;
+          const r = cr * a / 255, g = cg * a / 255, b = cb * a / 255;
+          if (r > px[p]) px[p] = r; if (g > px[p + 1]) px[p + 1] = g; if (b > px[p + 2]) px[p + 2] = b;
+        }
+      }
+    }
+    actx.putImageData(img, 0, 0);
+    return info;
+  }
+
+  function glow(small, ctx, radius, amount) {
+    ctx.globalCompositeOperation = "copy";
+    if (hasFilter) ctx.filter = `blur(${radius}px)`;
+    ctx.drawImage(art, 0, 0, small.width, small.height);
+    if (hasFilter) ctx.filter = "none";
+    sctx.globalAlpha = amount; sctx.drawImage(small, 0, 0, W, H); sctx.globalAlpha = 1;
+  }
+
+  let t = 0, info = draw(0), last = performance.now(), acc = 0;
+  function render() {
+    sctx.globalCompositeOperation = "source-over";
+    sctx.fillStyle = "#000"; sctx.fillRect(0, 0, W, H);
+    sctx.drawImage(art, 0, 0);
+    sctx.globalCompositeOperation = "lighter";
+    glow(s4, c4, 1.25, 1.0);
+    glow(s8, c8, 2.75, 0.6);
+    sctx.globalCompositeOperation = "source-over";
+  }
+
+  const T0 = performance.now(), nowT = () => (performance.now() - T0) / 1000;
+  let gap = 1 / 30;
+  function loop(now) {
+    const dt = (now - last) / 1000; last = now; acc += dt;
+    if (acc >= gap - 0.002) {
+      acc = 0; t = nowT();
+      const st = performance.now(); info = draw(t); render();
+      const cost = (performance.now() - st) / 1000;
+      gap += (Math.min(1 / 10, Math.max(1 / 30, cost * 2.5)) - gap) * 0.2;
+    }
+    tick(nowT());
+    requestAnimationFrame(loop);
+  }
+
+  const splitExt = p => { const m = String(p).match(/^(.*)\.([^.\/]+)$/); return m ? [m[1], m[2].toLowerCase()] : [p, ""]; };
+  const orbit = document.getElementById("orbit"), player = document.getElementById("player");
+  const pt = document.getElementById("pt"), sk = document.getElementById("sk"), tc = document.getElementById("tc"), td = document.getElementById("td"), btns = document.getElementById("btns");
+  const fitOrbit = () => { orbit.style.transform = "scale(" + document.getElementById("wrap").clientWidth / W + ")"; };
+  addEventListener("resize", fitOrbit); fitOrbit();
+
+  const T_IN = FLASH + 1.8, TRACKS = [2.0, 2.6, 3.2], n = SONG_LIST.length;
+  const SZ = Math.round(Math.max(64, Math.min(112, 430 / n))), PL = [];
+  SONG_LIST.forEach((s, i) => {
+    const e = document.createElement("div"); e.className = "pl";
+    e.style.setProperty("--sz", SZ + "px"); e.style.setProperty("--hue", (i * 67) % 360);
+    e.innerHTML = '<div class="rays"></div><div class="rays r2"></div><div class="halo"></div><div class="card">' +
+      Array.from({ length: 6 }, (_, k) => '<i style="--z:' + (k + 1) + '"></i>').join("") +
+      '<div class="fb"></div><img class="face" alt="' + s.name + '"><div class="sheen"></div></div>';
+    const im = e.querySelector("img"), [cb, ce] = splitExt(s.cover), ext = [ce].concat(["jpg", "png", "webp", "jpeg"].filter(x => x !== ce)); let q = 0;
+    im.onerror = () => { if (++q < ext.length) im.src = encodeURI(cb + "." + ext[q]); else im.remove(); };
+    im.src = encodeURI(cb + "." + ext[0]);
+    e.onclick = () => pick(i); orbit.appendChild(e);
+    const r = TRACKS[i % 3] * R0;
+    PL.push({ e, card: e.querySelector(".card"), r, p0: i * TAU / n + (i % 3) * 0.7, k: Math.pow(r / R_IN, -1.5), g: 0 });
+  });
+
+  const au = new Audio(); au.preload = "auto";
+  let AL = [], aBase = "", aq = 0;
+  let cur = -1, ctxA = null, an = null, buf = null, zero = 0, bass = 0, drag = false;
+  const fmt = x => isFinite(x) ? Math.floor(x / 60) + ":" + String(Math.floor(x % 60)).padStart(2, "0") : "0:00";
+  function startAudio() {
+    if (!ctxA && location.protocol !== "file:") {
+      try { ctxA = new AudioContext(); const src = ctxA.createMediaElementSource(au); an = ctxA.createAnalyser(); an.fftSize = 256;
+        src.connect(an); an.connect(ctxA.destination); buf = new Uint8Array(an.frequencyBinCount); } catch (_) { ctxA = an = null; }
+    }
+    if (ctxA) ctxA.resume();
+  }
+  function load(i) {
+    cur = (i + n) % n; const [ab, ae] = splitExt(SONG_LIST[cur].audio); aBase = ab; AL = [ae].concat(["mp3", "m4a", "ogg", "wav", "flac"].filter(x => x !== ae)); aq = 0; blobbed = false; au.src = encodeURI(aBase + "." + AL[0]); startAudio(); au.play().catch(() => {});
+    pt.textContent = SONG_LIST[cur].name; player.classList.add("open");
+  }
+  function pick(i) { if (i === cur) { au.paused ? au.play() : au.pause(); } else load(i); }
+  const ICON = p => '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="' + p + '"/></svg>';
+  const PLAY = ICON("M8 5v14l11-7z"), PAUSE = ICON("M6 5h4v14H6zM14 5h4v14h-4z");
+  const bPlay = specBtn(PLAY, () => cur >= 0 && (au.paused ? au.play() : au.pause()), "md");
+  [specBtn(ICON("M6 6h2v12H6zM9.5 12 18 18V6z"), () => load(cur - 1), "md"),
+   bPlay,
+   specBtn(ICON("M16 6h2v12h-2zM6 18l8.5-6L6 6z"), () => load(cur + 1), "md")].forEach(b => btns.appendChild(b));
+  const bx = specBtn(ICON("M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"), () => closePlayer(), "sm");
+  bx.id = "px"; bx.setAttribute("aria-label", "Kapat"); player.appendChild(bx);
+  function closePlayer() {
+    cur = -1; drag = false; au.pause(); au.removeAttribute("src"); au.load();
+    player.classList.remove("open"); sk.value = 0; tc.textContent = td.textContent = "0:00"; pt.textContent = "";
+  }
+  const setIcon = h => { bPlay.querySelector(".specular-button__label").innerHTML = h; };
+  au.addEventListener("error", () => {
+    if (cur < 0 || swap || au.readyState > 0) return;
+    if (aq < AL.length - 1) { au.src = encodeURI(aBase + "." + AL[++aq]); au.play().catch(() => {}); }
+  });
+  au.addEventListener("play", () => setIcon(PAUSE)); au.addEventListener("pause", () => setIcon(PLAY));
+  au.addEventListener("ended", () => n > 1 ? load(cur + 1) : (au.currentTime = 0, au.play()));
+  au.addEventListener("loadedmetadata", () => { td.textContent = fmt(au.duration); });
+  sk.addEventListener("pointerdown", () => { drag = true; }); ["pointerup", "pointercancel", "touchend"].forEach(ev => addEventListener(ev, () => { drag = false; })); sk.addEventListener("change", () => { drag = false; });
+  let blobbed = false, blobbing = false, swap = false, wantT = 0;
+  function seekTo(t) {
+    wantT = t; const r = au.seekable;
+    if (blobbed || (r.length && r.end(r.length - 1) >= t - 0.5)) { try { au.currentTime = t; } catch (_) {} return; }
+    if (blobbing || location.protocol === "file:") return;
+    blobbing = true; const was = !au.paused, src = au.src;
+    fetch(src).then(x => x.blob()).then(bl => {
+      if (au.src !== src) return;
+      blobbed = true; swap = true; au.src = URL.createObjectURL(bl);
+      au.addEventListener("loadedmetadata", () => { au.currentTime = wantT; swap = false; if (was) au.play().catch(() => {}); }, { once: true });
+    }).catch(() => {}).finally(() => { blobbing = false; });
+  }
+  sk.addEventListener("input", () => { if (isFinite(au.duration) && au.duration > 0) seekTo(sk.value / 1000 * au.duration); });
+
+  function level() {
+    if (au.paused || cur < 0) return 0;
+    let v = 0;
+    if (an) { an.getByteFrequencyData(buf); let s = 0; for (let i = 0; i < 6; i++) s += buf[i]; v = s / 1530; if (v === 0 && ++zero > 90) an = null; }
+    if (!an) { const c = au.currentTime; v = 0.25 + 0.6 * Math.pow(Math.max(0, Math.sin(c * TAU * 2.1)), 6) + 0.1 * Math.sin(c * 5.3); }
+    return clip01(v * 1.25);
+  }
+  function tick(te) {
+    const cam = smooth(smooth((te - FLASH + 0.3) / 2.6)), zoom = 1 + 0.28 * cam, inc = INC + 0.09 * cam, cy = (0.5 - 0.02 * cam) * H;
+    const rr = R0 * zoom / ASPECT * W * 0.97;
+    const lv = level(); bass += (lv - bass) * (lv > bass ? 0.5 : 0.12);
+    const nt = performance.now(), dt = Math.min(0.05, (nt - (tick.t || nt)) / 1000); tick.t = nt;
+    PL.forEach((p, i) => {
+      const ap = smooth((te - T_IN - i * 0.45) / 2.2), e = p.e;
+      if (ap <= 0) return;
+      const r = p.r * (0.55 + 0.45 * ap), ph = p.p0 + p.k * spin(te) + (1 - ap) * 3.2, f = Math.sin(ph);
+      const u = r * Math.cos(ph), v = inc * r * f, X = u * COS_T - v * SIN_T, Y = u * SIN_T + v * COS_T;
+      const x = (X * zoom / ASPECT + 0.5) * W, y = (Y * zoom - 0.02 * cam + 0.5) * H, on = i === cur, ry = 36 * Math.cos(ph);
+      p.g += ((on ? 1 : 0) - p.g) * (1 - Math.exp(-dt * 7));
+      e.style.visibility = "visible"; e.style.zIndex = f > 0 ? 3 : 1;
+      const sc = (0.25 + 0.75 * ap) * (1 + 0.16 * f) * (0.5 + 0.5 * p.g) * (1 + (on ? 0.1 * bass : 0));
+      e.style.transform = "translate3d(" + x + "px," + y + "px,0) scale(" + sc + ")";
+      const pr = SZ * sc * 0.5, hide = f < 0 ? smooth((Math.hypot(x - W / 2, y - cy) - (rr - pr * 0.4)) / (pr * 1.1)) : 1;
+      e.style.opacity = ap * (f > 0 ? 1 : 0.85) * hide;
+      p.card.style.transform = "rotateX(-14deg) rotateY(" + ry + "deg)"; e.style.setProperty("--sh", ry * 1.6);
+      const act = p.g > 0.002; if (act || p.act) { e.style.setProperty("--g", p.g.toFixed(3)); e.style.setProperty("--vis", smooth((f + 0.1) / 0.45).toFixed(3)); e.style.setProperty("--lv", (on ? bass : 0).toFixed(3)); } p.act = act;
+    });
+    if (cur >= 0 && !drag && au.duration) { sk.value = au.currentTime / au.duration * 1000; tc.textContent = fmt(au.currentTime); }
+  }
+  render();
+  requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>

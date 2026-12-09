@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<script>/* adres çubuğunda .html görünmesin */if(/\.html$/.test(location.pathname)&&history.replaceState)history.replaceState(null,"",location.pathname.replace(/index\.html$/,"").replace(/\.html$/,"")+location.search+location.hash);</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Black Hole</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  canvas { display: block; width: 100%; height: 100%; }
+  #bar { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); left: 8px; z-index: 5; display: flex; align-items: center; gap: 7px; }
+  #bar button, #bar button:focus { display: grid; place-items: center; font: 600 11px ui-monospace, Menlo, Consolas, monospace; color: #1d1530; padding: 5px 13px; border-radius: 0.5rem;
+    background-image: linear-gradient(rgb(214, 202, 254), rgb(158, 129, 254)); border: 1.5px solid rgb(50, 50, 50); border-bottom: 4px solid rgb(50, 50, 50);
+    box-shadow: 0px 1px 5px 0px rgb(158, 129, 254); transform: translate(0, -2px); cursor: pointer; transition: 0.2s; transition-timing-function: linear; outline: none; }
+  #bar button:active { transform: translate(0, 0); border-bottom: 1.5px solid rgb(50, 50, 50); }
+  #bar svg { width: 15px; height: 15px; }
+  #menu { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(10px + env(safe-area-inset-right, 0px)); z-index: 30; font-family: system-ui, sans-serif; }
+  .hamburger { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 16px; cursor: pointer; background: #140c08b0; border: 1px solid #ffa04638;
+    box-shadow: 0 0 14px #ff8c3a22; transition: box-shadow .3s, background .3s, border-color .3s; -webkit-tap-highlight-color: transparent; }
+  .hamburger:hover, .hamburger:has(input:checked) { background: #ffa04620; border-color: #ffa04670; box-shadow: 0 0 20px #ff8c3a55; }
+  .hamburger input { display: none; }
+  .hamburger svg { height: 30px; transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1); }
+  .line { fill: none; stroke: #f0a560; stroke-linecap: round; stroke-linejoin: round; stroke-width: 3;
+    transition: stroke-dasharray 600ms cubic-bezier(0.4, 0, 0.2, 1), stroke-dashoffset 600ms cubic-bezier(0.4, 0, 0.2, 1), stroke .3s; }
+  .hamburger:hover .line { stroke: #ffd0a0; }
+  .line-top-bottom { stroke-dasharray: 12 63; }
+  .hamburger input:checked + svg { transform: rotate(-45deg); }
+  .hamburger input:checked + svg .line-top-bottom { stroke-dasharray: 20 300; stroke-dashoffset: -32.42; }
+  #mpanel { position: absolute; top: 56px; right: 0; width: 230px; max-width: calc(100vw - 28px); box-sizing: border-box; padding: 8px; border-radius: 20px;
+    background: #140c08e6; border: 1px solid #ffa04638; box-shadow: 0 12px 40px #000a, 0 0 28px #ff8c3a26; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    transform-origin: top right; transform: scale(.88) translateY(-8px); opacity: 0; visibility: hidden; pointer-events: none;
+    transition: transform .35s cubic-bezier(.2, .8, .2, 1), opacity .25s, visibility 0s .35s; }
+  #menu.open #mpanel { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition-delay: 0s; }
+  .mi { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 11px 14px; margin: 0; border: 0; border-radius: 13px; background: none; color: #e0c4a0; font: 500 14px system-ui, sans-serif;
+    text-align: left; text-decoration: none; cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; transition: background .2s, color .2s; }
+  .mi:hover, .mi:focus-visible { background: #ffa0461f; color: #ffd0a0; }
+  .mi.cur { color: #ffb25e; }
+  .mi svg { width: 12px; height: 12px; margin-left: auto; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .3s; }
+  .grp.open > .mi svg { transform: rotate(90deg); }
+  #mpanel > * { opacity: 0; transform: translateX(10px); }
+  #menu.open #mpanel > * { opacity: 1; transform: none; transition: opacity .35s ease calc(var(--d) * 70ms + 120ms), transform .45s cubic-bezier(.2, .8, .2, 1) calc(var(--d) * 70ms + 120ms); }
+  .sub { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .3s ease; }
+  .grp.open .sub { grid-template-rows: 1fr; }
+  .sub > div { overflow: hidden; min-height: 0; margin-left: 20px; border-left: 1px solid #ffa04640; padding-left: 4px; }
+  .sub .mi { font-size: 13px; padding: 9px 12px; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"><button id="snd" type="button" aria-label="Ses"></button><button id="help" type="button">Yardım</button></div>
+<div id="menu"><label class="hamburger" aria-label="Menü"><input type="checkbox" id="mchk"><svg viewBox="0 0 32 32"><path class="line line-top-bottom" d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22"></path><path class="line" d="M7 16 27 16"></path></svg></label>
+<div id="mpanel"><a class="mi" href="/" style="--d:0">Ana Sayfa</a>
+<div class="grp open" style="--d:1"><button type="button" class="mi" id="gbtn">Oyun<svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button><div class="sub"><div><a class="mi cur" href="blackhole">Black Hole</a></div></div></div></div></div>
+<script>
+(function () {
+  const m = document.getElementById("menu"), chk = document.getElementById("mchk"), g = m.querySelector(".grp");
+  chk.addEventListener("change", () => { m.classList.toggle("open", chk.checked); if (chk.checked) hold = false; });
+  document.getElementById("gbtn").addEventListener("click", () => g.classList.toggle("open"));
+  const close = () => { chk.checked = false; m.classList.remove("open"); };
+  document.addEventListener("pointerdown", e => { if (!m.contains(e.target)) close(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
+})();
+</script>
+<script>
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+const AMBER = "255,178,94", CREAM = "255,230,196", TEAL = "127,227,208", RED = "255,96,72";
+const MONO = "ui-monospace, Menlo, Consolas, monospace";
+let W, H, S, cx, cy, dpr;
+const STARS = Array.from({ length: 90 }, () => [Math.random(), Math.random(), Math.random() * 0.5 + 0.15]);
+function resize() {
+  dpr = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W * dpr; cv.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  S = Math.min(W, H); cx = W / 2; cy = H * 0.5;
+}
+addEventListener("resize", resize); resize();
+
+let best = 0; try { best = +localStorage.getItem("yorunge_best") || 0; } catch (_) {}
+// ---------- SES ----------
+let AC = null, master, sfxG, musG, echo, noiseBuf, mtime = 0, nextChord = 0, nextNote = 0, chordNo = 0, muted = false;
+try { muted = localStorage.getItem("yorunge_mute") === "1"; } catch (_) {}
+const ICON_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>';
+const ICON_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.5 2.5v-.7zM19 12c0 .9-.2 1.8-.5 2.6l1.5 1.5A9 9 0 0 0 21 12c0-4.3-3-7.9-7-8.8v2.1c2.9.9 5 3.5 5 6.7zM4.3 3 3 4.3 7.7 9H3v6h4l5 5v-6.7l4.2 4.2c-.7.5-1.4.9-2.2 1.1v2.1a9 9 0 0 0 3.6-1.8l2 2 1.3-1.3L4.3 3zM12 4 9.9 6.1 12 8.2V4z"/></svg>';
+const sndBtn = document.getElementById("snd"); sndBtn.innerHTML = muted ? ICON_OFF : ICON_ON;
+const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+const CHORDS = [[45, 52, 59, 60, 64], [41, 48, 57, 60, 64], [48, 52, 59, 62, 64], [43, 50, 59, 62, 66]];
+function audioInit() {
+  if (AC) { if (AC.state === "suspended") AC.resume(); return; }
+  const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+  AC = new C(); master = AC.createGain(); master.gain.value = muted ? 0 : 1; master.connect(AC.destination);
+  sfxG = AC.createGain(); sfxG.gain.value = 0.4; sfxG.connect(master);
+  musG = AC.createGain(); musG.gain.value = 0.16; musG.connect(master);
+  echo = AC.createDelay(1); echo.delayTime.value = 0.42;
+  const fb = AC.createGain(), lp = AC.createBiquadFilter(); fb.gain.value = 0.38; lp.type = "lowpass"; lp.frequency.value = 1800;
+  echo.connect(lp); lp.connect(fb); fb.connect(echo); lp.connect(musG);
+  noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  mtime = AC.currentTime + 0.3; nextChord = mtime; nextNote = mtime; chordNo = 0;
+  setInterval(schedule, 120);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) AC.suspend(); else if (!muted) AC.resume(); });
+}
+function tone(type, f0, f1, t0, dur, vol, dest) {
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.setValueAtTime(f0, t0);
+  if (f1) o.frequency.exponentialRampToValueAtTime(f1, t0 + dur);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.connect(g); g.connect(dest || sfxG); o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function noise(t0, dur, vol, freq) {
+  const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); n.buffer = noiseBuf; f.type = "lowpass"; f.frequency.value = freq;
+  g.gain.setValueAtTime(vol, t0); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur); n.connect(f); f.connect(g); g.connect(sfxG); n.start(t0); n.stop(t0 + dur + 0.05);
+}
+const sfx = {
+  collect() { if (!AC) return; const t = AC.currentTime; [988, 1319, 1760].forEach((f, i) => tone("sine", f, 0, t + i * 0.065, 0.25, 0.5)); tone("triangle", 2637, 0, t + 0.13, 0.2, 0.12); },
+  hit() { if (!AC) return; const t = AC.currentTime; noise(t, 0.25, 0.8, 900); tone("sawtooth", 190, 55, t, 0.3, 0.35); },
+  over() { if (!AC) return; const t = AC.currentTime; tone("sawtooth", 240, 40, t, 1.1, 0.3); tone("sine", 120, 28, t, 1.4, 0.55); noise(t, 0.9, 0.45, 420); },
+  start() { if (!AC) return; const t = AC.currentTime; tone("sine", 260, 560, t, 0.35, 0.3); tone("triangle", 390, 840, t + 0.05, 0.3, 0.12); },
+  click() { if (!AC) return; const t = AC.currentTime; tone("square", 660, 880, t, 0.07, 0.12); },
+  warn() { if (!AC) return; const t = AC.currentTime; tone("sine", 130, 85, t, 0.16, 0.7); }
+};
+function playChord(idx, t) {
+  const lp = AC.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 750; lp.connect(musG);
+  for (const m of CHORDS[idx]) for (const [type, det] of [["triangle", -6], ["sine", 6]]) {
+    const o = AC.createOscillator(), g = AC.createGain(); o.type = type; o.frequency.value = mtof(m); o.detune.value = det;
+    g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 2.4); g.gain.setValueAtTime(0.05, t + 6); g.gain.linearRampToValueAtTime(0.0001, t + 9.5);
+    o.connect(g); g.connect(lp); o.start(t); o.stop(t + 9.6);
+  }
+}
+function playNote(idx, t) {
+  const c = CHORDS[idx], m = c[1 + Math.floor(Math.random() * (c.length - 1))] + (Math.random() < 0.5 ? 12 : 24);
+  const o = AC.createOscillator(), g = AC.createGain(); o.type = "sine"; o.frequency.value = mtof(m);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.2, t + 0.03); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+  o.connect(g); g.connect(musG); g.connect(echo); o.start(t); o.stop(t + 1.7);
+}
+function schedule() {
+  if (!AC || AC.state !== "running") return;
+  while (nextChord < AC.currentTime + 0.6) { playChord(chordNo % 4, nextChord); nextChord += 8; chordNo++; }
+  while (nextNote < AC.currentTime + 0.6) { if (Math.random() < 0.65) playNote(Math.floor((nextNote - mtime) / 8) % 4, nextNote); nextNote += 0.5; }
+}
+function mood(over) { if (AC) musG.gain.linearRampToValueAtTime(over ? 0.06 : 0.16, AC.currentTime + 1); }
+sndBtn.addEventListener("pointerdown", e => e.stopPropagation());
+sndBtn.addEventListener("click", () => {
+  audioInit(); muted = !muted; sndBtn.innerHTML = muted ? ICON_OFF : ICON_ON;
+  if (master) master.gain.value = muted ? 0 : 1; if (AC && !muted && AC.state === "suspended") AC.resume();
+  try { localStorage.setItem("yorunge_mute", muted ? "1" : "0"); } catch (_) {}
+  if (!muted) sfx.click();
+});
+
+let state = "ready", hold = false, overAt = 0, time = 0, helpOpen = false, hits = 0, inv = 0;
+let P, trail, star, rocks, score, pull, warnAt = 0;
+const wOf = r => 1.1 * Math.pow(0.3 / r, 1.5);          // r: S biriminde, içeride daha hızlı
+const RH = 0.08, RMIN = RH + 0.02, RMAX = 0.46;
+
+function reset() {
+  P = { r: 0.3, a: -Math.PI / 2, vr: 0 }; trail = []; score = 0; pull = 0.16; rocks = []; hits = 0; inv = 0; helpOpen = false; warnAt = 0;
+  spawnStar(); state = "play"; time = 0; sfx.start(); mood(false);
+}
+function spawnStar() {
+  const r = 0.17 + Math.random() * 0.27;
+  star = { r, a: P.a + 1.2 + Math.random() * 3.6 };
+}
+function spawnRock() {
+  const r = 0.16 + Math.random() * 0.29, dir = Math.random() < 0.5 ? -1 : 1;
+  rocks.push({ r, a: P.a + 1.4 + Math.random() * 3.4, dir, rot: 0 });
+}
+function end() {
+  state = "over"; overAt = performance.now(); sfx.over(); mood(true);
+  if (score > best) { best = score; try { localStorage.setItem("yorunge_best", best); } catch (_) {} }
+}
+document.getElementById("help").addEventListener("pointerdown", e => { e.stopPropagation(); audioInit(); sfx.click(); helpOpen = true; hold = false; });
+addEventListener("pointerdown", e => {
+  if (e.target.closest("button, #menu")) return;
+  e.preventDefault(); audioInit();
+  if (helpOpen) { helpOpen = false; return; }
+  hold = true;
+  if (state === "ready") reset();
+  else if (state === "over" && performance.now() - overAt > 450) reset();
+}, { passive: false });
+["pointerup", "pointercancel", "blur"].forEach(n => addEventListener(n, () => { hold = false; }));
+
+function update(dt) {
+  time += dt;
+  pull = Math.min(0.42, 0.16 + time * 0.004);
+  const target = hold ? 0.3 : -pull;
+  P.vr += (target - P.vr) * Math.min(1, dt * 7);
+  P.r = Math.min(RMAX, Math.max(0.05, P.r + P.vr * dt));
+  P.a += wOf(P.r) * dt;
+  trail.push([cx + Math.cos(P.a) * P.r * S, cy + Math.sin(P.a) * P.r * S]); if (trail.length > 26) trail.shift();
+  if (P.r <= RMIN) return end();
+  if (P.r < RMIN + 0.035 && time - warnAt > 0.32) { warnAt = time; sfx.warn(); }
+  star.a += wOf(star.r) * 0.28 * dt;
+  const want = score < 2 ? 0 : Math.min(6, 1 + Math.floor((score - 2) / 3));
+  while (rocks.length < want) spawnRock();
+  const px = Math.cos(P.a) * P.r, py = Math.sin(P.a) * P.r;
+  if (Math.hypot(Math.cos(star.a) * star.r - px, Math.sin(star.a) * star.r - py) < 0.05) { score++; spawnStar(); sfx.collect(); }
+  inv = Math.max(0, inv - dt);
+  for (let i = rocks.length - 1; i >= 0; i--) {
+    const k = rocks[i];
+    k.a += k.dir * wOf(k.r) * 0.8 * dt; k.rot += dt * 2;
+    if (inv <= 0 && Math.hypot(Math.cos(k.a) * k.r - px, Math.sin(k.a) * k.r - py) < 0.04) {
+      hits++; inv = 1.4; rocks.splice(i, 1); sfx.hit();
+      if (hits >= 3) return end();
+    }
+  }
+}
+
+function glow(x, y, r, col, a) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(1, `rgba(${col},0)`);
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
+}
+const STAR = [[50, 0], [61, 35], [98, 35], [68, 57], [79, 91], [50, 70], [21, 91], [32, 57], [2, 35], [39, 35]];
+const SPATH = new Path2D(); STAR.forEach((p, i) => i ? SPATH.lineTo(p[0] - 50, p[1] - 50) : SPATH.moveTo(p[0] - 50, p[1] - 50)); SPATH.closePath();
+const SW = [0.10, 0.12, 0.14, 0.16, 0.18], SD = [0, 1, 1.5, 2, 2.5], SPER = 9;
+function drawStar(x, y, clock) {
+  const Q = 0.44 * S;
+  glow(x, y, Q * 0.2, "255,243,252", 0.3);
+  ctx.fillStyle = "#fef3fc";
+  for (let i = 0; i < 5; i++) {
+    const t = clock - SD[i]; let ang = 0;
+    if (t > 0) { const u = (t % SPER) / SPER; ang = u * u * (3 - 2 * u) * Math.PI * 2; }
+    ctx.save(); ctx.translate(x, y); ctx.rotate(ang); const k = SW[i] * Q / 100; ctx.scale(k, k); ctx.fill(SPATH); ctx.restore();
+  }
+}
+const TILT = -0.22, FLAT = 0.27;
+const DISK = Array.from({ length: 9 }, (_, i) => {
+  const u = i / 8, c = u < 0.35 ? [255, 244, 226] : u < 0.7 ? [255, 176, 88] : [214, 84, 34];
+  return { u, rx: 1.75 + u * 2.1, c, a: 0.95 - u * 0.45, dash: [0.5 + (i % 3) * 0.2, 0.12, 0.25, 0.1 + (i % 2) * 0.1, 0.7, 0.15] };
+});
+function ringStroke(rx, ry, rot, a0, a1, c, alpha, lw, dash, off, grad) {
+  const g = ctx.createLinearGradient(cx - rx, 0, cx + rx, 0);
+  g.addColorStop(0, `rgba(${c},${alpha})`); g.addColorStop(1, `rgba(${c},${alpha * 0.35})`);
+  ctx.strokeStyle = g; ctx.lineWidth = lw; ctx.setLineDash(dash); ctx.lineDashOffset = off;
+  ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, rot, a0, a1); ctx.stroke();
+}
+function diskHalf(front, clock, R) {
+  for (const d of DISK) {
+    const rx = d.rx * R, off = -clock * 70 * Math.pow(1.75 / d.rx, 1.5) * (R / 36), lw = R * (0.2 - d.u * 0.07), dash = d.dash.map(v => v * rx * 0.9);
+    ringStroke(rx, rx * FLAT, TILT, front ? 0 : Math.PI, front ? Math.PI : Math.PI * 2, d.c.join(","), d.a, lw, dash, off);
+  }
+  ctx.setLineDash([]);
+}
+function drawHole(clock) {
+  const R = RH * S, pulse = 1 + Math.sin(clock * 1.4) * 0.02;
+  glow(cx, cy, R * 5.6 * pulse, "255,150,70", 0.55);
+  glow(cx, cy, R * 2.8, "255,200,130", 0.42);
+  glow(cx, cy, R * 1.5, "255,225,170", 0.35);
+  diskHalf(false, clock, R);
+  for (let i = 0; i < 4; i++) {                      // mercek etkisiyle bükülmüş halka
+    const rr = R * (1.1 + i * 0.1), c = i < 2 ? "255,240,214" : "255,170,86", dash = [rr * 0.9, rr * 0.2, rr * 0.4, rr * 0.15, rr * 1.2, rr * 0.25];
+    ringStroke(rr, rr, 0, 0, Math.PI * 2, c, 0.8 - i * 0.15, R * (0.1 - i * 0.015), dash, -clock * 55 * Math.pow(1 / (1 + i * 0.1), 1.5) * (R / 36));
+  }
+  ctx.setLineDash([]);
+  ctx.fillStyle = "#000"; ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fill();
+  ctx.strokeStyle = "rgba(255,246,230,0.9)"; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, cy, R * 1.015, 0, 7); ctx.stroke();
+  diskHalf(true, clock, R);
+}
+function helpScreen(title, last) {
+  const T = (txt, y, size, a) => { ctx.font = `${size * S}px ${MONO}`; ctx.fillStyle = `rgba(${CREAM},${a})`; ctx.fillText(txt, cx, y); };
+  if (title) T("BLACK HOLE", H * 0.2, 0.07, 1);
+  T("basılı tut: dışa kaç", H * 0.74, 0.036, 0.85); T("bırak: kara delik çeker", H * 0.74 + 0.06 * S, 0.036, 0.85);
+  T("yıldızları topla, kırmızı karelerden kaç", H * 0.74 + 0.12 * S, 0.03, 0.6); T("3 çarpışmada elenirsin", H * 0.74 + 0.17 * S, 0.03, 0.6);
+  T(last, H * 0.74 + 0.25 * S, 0.034, 0.95);
+}
+function draw() {
+  const clock = performance.now() / 1000;
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
+  for (const s of STARS) { ctx.fillStyle = `rgba(${CREAM},${s[2]})`; ctx.fillRect(s[0] * W, s[1] * H, 1.5, 1.5); }
+  ctx.lineWidth = 1;
+  for (const r of [0.2, 0.32, RMAX]) { ctx.strokeStyle = `rgba(${AMBER},0.08)`; ctx.beginPath(); ctx.arc(cx, cy, r * S, 0, 7); ctx.stroke(); }
+  drawHole(clock);
+  if (state !== "ready") {
+    const sx = cx + Math.cos(star.a) * star.r * S, sy = cy + Math.sin(star.a) * star.r * S;
+    drawStar(sx, sy, clock);
+    for (const k of rocks) {
+      const x = cx + Math.cos(k.a) * k.r * S, y = cy + Math.sin(k.a) * k.r * S, z = 0.02 * S;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(k.rot); ctx.strokeStyle = `rgba(${RED},0.95)`; ctx.lineWidth = 2; ctx.strokeRect(-z, -z, z * 2, z * 2); ctx.restore();
+    }
+    for (let i = 1; i < trail.length; i++) { ctx.strokeStyle = `rgba(${AMBER},${i / trail.length * 0.7})`; ctx.lineWidth = 1 + i / trail.length * 3; ctx.beginPath(); ctx.moveTo(trail[i - 1][0], trail[i - 1][1]); ctx.lineTo(trail[i][0], trail[i][1]); ctx.stroke(); }
+    const px = cx + Math.cos(P.a) * P.r * S, py = cy + Math.sin(P.a) * P.r * S;
+    const danger = Math.max(0, 1 - (P.r - RMIN) / 0.08), vis = inv > 0 ? (Math.sin(inv * 24) > 0 ? 1 : 0.25) : 1;
+    ctx.globalAlpha = vis; glow(px, py, 0.05 * S, danger > 0.2 ? RED : CREAM, 0.4 + danger * 0.3);
+    ctx.fillStyle = `rgb(${CREAM})`; ctx.beginPath(); ctx.arc(px, py, 0.014 * S, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+    ctx.textAlign = "left"; ctx.font = `${0.026 * S}px ${MONO}`; ctx.fillStyle = `rgba(${CREAM},0.6)`; ctx.fillText("ÇARPMA", 14, 76 + 0.01 * S);
+    for (let i = 0; i < 3; i++) { const q = 0.03 * S; ctx.strokeStyle = `rgba(${RED},0.95)`; ctx.lineWidth = 2; ctx.strokeRect(14 + i * (q + 8), 86 + 0.01 * S, q, q); if (i < hits) { ctx.fillStyle = `rgba(${RED},0.9)`; ctx.fillRect(14 + i * (q + 8), 86 + 0.01 * S, q, q); } }
+  }
+  ctx.textAlign = "center";
+  if (state === "play" && !helpOpen) { ctx.font = `600 ${0.06 * S}px ${MONO}`; ctx.fillStyle = `rgba(${CREAM},0.9)`; ctx.fillText(score, cx, 0.1 * S + 12); }
+  if (state === "ready" && !helpOpen) helpScreen(true, "başlamak için dokun");
+  if (helpOpen) { ctx.fillStyle = "rgba(0,0,0,0.6)"; ctx.fillRect(0, 0, W, H); helpScreen(state === "ready", "kapatmak için dokun"); }
+  else if (state === "over") {
+    const T = (txt, y, size, a) => { ctx.font = `${size * S}px ${MONO}`; ctx.fillStyle = `rgba(${CREAM},${a})`; ctx.fillText(txt, cx, y); };
+    ctx.fillStyle = "rgba(0,0,0,0.55)"; ctx.fillRect(0, 0, W, H);
+    T("ELENDİN", H * 0.34, 0.07, 1); T("puan " + score, H * 0.34 + 0.1 * S, 0.055, 1); T("en iyi " + best, H * 0.34 + 0.17 * S, 0.036, 0.7);
+    T("tekrar için dokun", H * 0.34 + 0.3 * S, 0.036, 0.95);
+  }
+}
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (state === "play" && !helpOpen) update(dt);
+  draw(); requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
